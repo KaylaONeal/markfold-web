@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markfold Studio — Local HTML &amp; Web Clipper to Clean Obsidian/LLM Markdown</title>
+  <meta name="description" content="Convert formatted web selections or raw HTML cleanly into GitHub-Flavored Markdown with YAML frontmatter, boilerplate &amp; UTM removal, and token counting — 100% local in your browser." />
+  <meta property="og:title" content="Markfold Studio — Web &amp; HTML to Clean Markdown" />
+  <meta property="og:description" content="Editorial-clean Markdown converter for Obsidian &amp; LLM workflows. Zero uploads, zero subscriptions." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .shell { max-width: 1160px; margin: 0 auto; padding: 24px 16px 48px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: block;
+      box-shadow: 0 6px 16px rgba(180, 83, 9, 0.16);
+    }
+    h1 { margin: 0; font-family: var(--font-serif); font-size: 1.52rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent-soft); color: var(--accent-hover);
+      font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .layout {
+      display: grid; grid-template-columns: 370px minmax(0, 1fr); gap: 16px; align-items: start;
+    }
+    @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; min-width: 0;
+      box-shadow: 0 10px 28px rgba(23, 22, 20, 0.04);
+    }
+    .card h2 { font-size: 0.96rem; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 12px; }
+    .samples { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .sample-btn {
+      text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); cursor: pointer;
+      color: var(--ink); font: inherit; transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .sample-btn:hover { background: var(--surface-alt); }
+    .sample-btn strong { display: block; font-size: 0.86rem; font-weight: 600; }
+    .sample-btn span { display: block; font-size: 0.77rem; color: var(--muted); margin-top: 2px; }
+    .sample-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+
+    .field {
+      width: 100%; padding: 8px 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: #FCFBF8; color: var(--ink); font-size: 0.83rem;
+    }
+    .paste-zone {
+      border: 1.5px dashed var(--accent); border-radius: 10px; padding: 11px 12px;
+      background: #FFFBEB; color: var(--accent-hover); font-size: 0.8rem;
+      margin-bottom: 10px; min-height: 48px; cursor: text;
+    }
+    textarea {
+      width: 100%; min-height: 126px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); font-family: var(--font-mono);
+      font-size: 0.78rem; resize: vertical; background: #FCFBF8; color: var(--ink);
+    }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    @media (max-width: 640px) { .meta-grid { grid-template-columns: 1fr; } }
+
+    pre.md-out {
+      margin: 0; padding: 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--code-bg); color: #F5EFE6; font-family: var(--font-mono);
+      font-size: 0.81rem; line-height: 1.56; overflow-x: auto; min-height: 330px; max-height: 460px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .export-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+    .status-bar { font-size: 0.82rem; font-variant-numeric: tabular-nums; color: var(--muted); margin-left: auto; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(23, 22, 20, 0.56);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: 16px; max-width: 520px; width: 100%;
+      padding: 24px; border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+    }
+    .modal h3 { margin: 0 0 6px; font-family: var(--font-serif); font-size: 1.28rem; font-weight: 700; letter-spacing: -0.02em; }
+    .price-tag { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); margin: 8px 0; }
+    .modal ul { margin: 12px 0 18px; padding-left: 18px; font-size: 0.88rem; color: var(--muted); }
+    .modal li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="logo" src="./icon.svg" alt="Markfold icon" width="40" height="40" />
+        <div>
+          <h1>Markfold Markdown Studio</h1>
+          <div class="subtitle">Free rich-text &amp; HTML to Obsidian/LLM Markdown · Strips nav chrome, ads &amp; UTM clutter on device</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill">100% On-Device · No Upload</span>
+        <button id="openProBtn" class="btn pro" type="button">Pro Lifetime ($14.99)</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="card">
+        <h2>1. Pick Sample or Paste Content</h2>
+        <div class="samples" id="sampleList">
+          <button class="sample-btn active" data-sample="docs" type="button">
+            <strong>Technical Docs + Code Block</strong>
+            <span>Strips nav &amp; cookie banners; preserves TS/Python code fences</span>
+          </button>
+          <button class="sample-btn" data-sample="benchmark" type="button">
+            <strong>Benchmark Report + Table</strong>
+            <span>Converts nested HTML tables cleanly into GFM Markdown</span>
+          </button>
+          <button class="sample-btn" data-sample="newsletter" type="button">
+            <strong>Newsletter Essay (Dirty HTML)</strong>
+            <span>Strips sponsored slots, footers &amp; cleans UTM tracking links</span>
+          </button>
+        </div>
+
+        <div id="richPasteBox" class="paste-zone" contenteditable="true" aria-label="Rich text paste target">
+          Click here and press Cmd/Ctrl+V to paste any copied webpage selection directly from your browser.
+        </div>
+
+        <label for="htmlInput" style="display:block;font-size:0.82rem;color:var(--muted);margin-bottom:6px;">
+          Or edit raw HTML snippet directly
+        </label>
+        <textarea id="htmlInput" placeholder="Paste any HTML fragment here..."></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button id="convertBtn" class="btn primary" type="button">Convert HTML</button>
+          <button id="resetBtn" class="btn" type="button">Reset</button>
+        </div>
+      </aside>
+
+      <main class="card">
+        <div class="controls">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input id="stripNoiseToggle" type="checkbox" checked />
+            Strip nav/ads/scripts
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input id="cleanLinksToggle" type="checkbox" checked />
+            Strip UTM/tracking
+          </label>
+          <select id="frontmatterSelect" class="field" style="width:auto;" aria-label="Frontmatter template">
+            <option value="obsidian">Obsidian YAML (Free)</option>
+            <option value="none">Plain Markdown (Free)</option>
+            <option value="notion">Notion YAML (Pro)</option>
+            <option value="llm">LLM Context YAML (Pro)</option>
+          </select>
+          <button id="savePresetBtn" class="btn" type="button" style="min-height:30px;padding:4px 10px;font-size:0.78rem;">Save Preset (Pro)</button>
+          <span id="tokenMeta" class="badge" style="margin-left:auto;">0 words · ~0 tokens</span>
+        </div>
+
+        <div class="meta-grid">
+          <input id="clipTitle" class="field" type="text" placeholder="Note title (for YAML frontmatter)" aria-label="Note title" />
+          <input id="clipSourceUrl" class="field" type="url" placeholder="Source URL (tracking params auto-cleaned)" aria-label="Source URL" />
+        </div>
+
+        <pre id="markdownOutput" class="md-out"></pre>
+
+        <div class="export-actions">
+          <button id="copyMdBtn" class="btn primary" type="button">Copy Markdown</button>
+          <button id="downloadMdBtn" class="btn" type="button">Download .md</button>
+          <button id="addVaultBtn" class="btn" type="button">+ Add to Vault Pack (<span id="vaultCount">0</span>)</button>
+          <button id="exportVaultBtn" class="btn pro" type="button">Export Vault Pack</button>
+          <span id="actionStatus" class="status-bar">Ready</span>
+        </div>
+      </main>
+    </div>
+
+    <footer style="margin-top:28px;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;font-size:0.82rem;color:var(--muted);">
+      <span>Markfold — 100% client-side HTML to Obsidian/LLM Markdown studio. Zero servers, zero tracking.</span>
+      <span style="display:flex;gap:14px;">
+        <a href="./privacy.html" style="color:var(--accent);">Privacy Policy</a>
+        <a href="mailto:kayla.oneal.dev@gmail.com" style="color:var(--accent);">Support</a>
+      </span>
+    </footer>
+  </div>
+
+  <div id="proModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="proTitle">
+    <div class="modal">
+      <div id="proStatusBadge" class="badge" style="margin-bottom:8px;">Free Tier</div>
+      <h3 id="proTitle">Markfold Pro — Lifetime Unlock</h3>
+      <div class="price-tag">$14.99 <span style="font-size:0.86rem;font-weight:400;color:var(--muted)">one-time · no subscription · keep forever</span></div>
+      <ul>
+        <li><strong>Free forever:</strong> Unlimited single-article HTML &amp; rich-text conversion, Obsidian YAML, boilerplate &amp; UTM cleaning, and .md downloads.</li>
+        <li><strong>Pro Lifetime unlocks:</strong> Multi-Note Batch Vault Pack (.md bundle with TOC), Notion &amp; LLM Context YAML templates, and saved cleaner presets.</li>
+        <li><strong>Zero lock-in:</strong> 100% local browser execution. Plain Markdown files you own forever.</li>
+      </ul>
+      <div style="margin:14px 0;padding-top:12px;border-top:1px solid var(--border);">
+        <label for="licenseInput" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:6px;">
+          Already purchased? Activate or restore locally
+        </label>
+        <div class="license-row">
+          <input id="licenseInput" type="text" placeholder="Stripe receipt # (2468-1357) or session ID (cs_live_...)" style="flex:1;min-width:200px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-size:0.82rem;" />
+          <button id="restoreProBtn" class="btn" type="button">Activate / Restore</button>
+        </div>
+        <div id="licenseMsg" class="modal-note">
+          Stripe checkout redirects back automatically. Paste your Stripe receipt # here to unlock on this browser. Support: kayla.oneal.dev@gmail.com
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <a id="buyProLink" class="btn primary" href="https://buy.stripe.com/3cI6oH2KmaNM6KPa58eQM01" target="_blank" rel="noopener">Buy Pro Lifetime — $14.99</a>
+        <button id="downloadVaultBtn" class="btn" type="button">Download Vault Pack (.md)</button>
+        <button id="closeProBtn" class="btn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>
