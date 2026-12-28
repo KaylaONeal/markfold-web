@@ -29,10 +29,17 @@ const TRACKING_PARAMS = new Set([
   "source",
 ]);
 
+function safeFromCodePoint(num, fallback) {
+  if (!Number.isInteger(num) || num < 0 || num > 0x10ffff || (num >= 0xd800 && num <= 0xdfff)) {
+    return fallback;
+  }
+  return String.fromCodePoint(num);
+}
+
 export function decodeHtmlEntities(str) {
   return String(str ?? "")
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (full, dec) => safeFromCodePoint(Number(dec), full))
+    .replace(/&#x([0-9a-f]+);/gi, (full, hex) => safeFromCodePoint(parseInt(hex, 16), full))
     .replace(/&([a-z]+);/gi, (full, name) => ENTITY_MAP[name.toLowerCase()] ?? full);
 }
 
@@ -79,7 +86,12 @@ function removeBlocksBySelectorPattern(html, openTagRegex, tagNameGroupIndex = 1
     if (end === -1) {
       out = out.slice(0, m.index) + out.slice(m.index + m[0].length);
     } else {
-      out = out.slice(0, m.index) + "\n" + out.slice(end);
+      const innerSlice = out.slice(m.index + m[0].length, end);
+      if (/<(?:article|main)\b/i.test(innerSlice)) {
+        out = out.slice(0, m.index) + `<${tag}>` + out.slice(m.index + m[0].length);
+      } else {
+        out = out.slice(0, m.index) + "\n" + out.slice(end);
+      }
     }
   }
   return out;
@@ -202,25 +214,36 @@ export function htmlToMarkdown(html, options = {}) {
     return `![${alt}](${url})`;
   });
 
+  // Inline emphasis & bold (run before headings/blockquotes/lists so formatting inside them survives)
+  src = src.replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => {
+    const t = inner.trim();
+    return t ? `**${t}**` : "";
+  });
+  src = src.replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => {
+    const t = inner.trim();
+    return t ? `*${t}*` : "";
+  });
+
   src = src.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_, attrs, inner) => {
     const rawHref = extractAttr(attrs, "href");
     const label = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    const text = decodeHtmlEntities(label);
-    if (!rawHref) return text;
+    if (!rawHref) return label;
     const href = cleanLinks ? cleanTrackingUrl(rawHref) : rawHref;
-    return text ? `[${text}](${href})` : href;
+    return label ? `[${label}](${href})` : href;
   });
 
   // Headings
   src = src.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, inner) => {
     const hashes = "#".repeat(Number(level));
-    const heading = decodeHtmlEntities(inner.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+    const heading = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
     return heading ? `\n\n${hashes} ${heading}\n\n` : "\n";
   });
 
   // Blockquotes
   src = src.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, inner) => {
-    const body = decodeHtmlEntities(inner.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""))
+    const body = inner
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
@@ -235,7 +258,9 @@ export function htmlToMarkdown(html, options = {}) {
     const items = [];
     let n = 1;
     for (const li of inner.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
-      const txt = decodeHtmlEntities(li[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, ""))
+      const txt = li[1]
+        .replace(/<br\s*\/?>/gi, " ")
+        .replace(/<[^>]+>/g, "")
         .replace(/\s+/g, " ")
         .trim();
       if (txt) {
@@ -243,16 +268,6 @@ export function htmlToMarkdown(html, options = {}) {
       }
     }
     return items.length ? `\n\n${items.join("\n")}\n\n` : "\n";
-  });
-
-  // Inline emphasis & bold
-  src = src.replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => {
-    const t = inner.trim();
-    return t ? `**${t}**` : "";
-  });
-  src = src.replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => {
-    const t = inner.trim();
-    return t ? `*${t}*` : "";
   });
 
   // Breaks & block tags

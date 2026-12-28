@@ -267,7 +267,11 @@ richPasteBox.addEventListener("paste", (e) => {
   const plain = e.clipboardData?.getData("text/plain");
   if (html || plain) {
     e.preventDefault();
-    htmlInput.value = html || `<p>${String(plain).replace(/\n\n+/g, "</p><p>")}</p>`;
+    const escapedPlain = String(plain || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    htmlInput.value = html || `<p>${escapedPlain.replace(/\n\n+/g, "</p><p>")}</p>`;
     document.querySelectorAll(".sample-btn").forEach((b) => b.classList.remove("active"));
     renderMarkdown();
     richPasteBox.textContent = html
@@ -285,6 +289,7 @@ cleanLinksToggle.addEventListener("change", renderMarkdown);
 
 frontmatterSelect.addEventListener("change", () => {
   if (PRO_ONLY_TEMPLATES.has(frontmatterSelect.value) && !loadProState()) {
+    frontmatterSelect.value = "obsidian";
     actionStatus.textContent = "Notion & LLM YAML templates require Pro Lifetime ($14.99)";
     proModal.classList.add("open");
   }
@@ -366,6 +371,14 @@ openProBtn.addEventListener("click", () => {
 
 document.getElementById("closeProBtn").addEventListener("click", () => {
   proModal.classList.remove("open");
+});
+proModal.addEventListener("click", (e) => {
+  if (e.target === proModal) proModal.classList.remove("open");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && proModal.classList.contains("open")) {
+    proModal.classList.remove("open");
+  }
 });
 
 document.getElementById("restoreProBtn").addEventListener("click", () => {
